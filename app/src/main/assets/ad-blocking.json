@@ -1,0 +1,31 @@
+{
+  "fallback" : "vpn",
+  "rules" : [
+    {
+      "decision" : "direct",
+      "matchers" : [
+        {
+          "kind" : "privateAddress"
+        }
+      ]
+    },
+    {
+      "decision" : "reject",
+      "matchers" : [
+        {
+          "values" : [
+            "geosite-category-ads-all"
+          ],
+          "kind" : "ruleSet"
+        }
+      ]
+    }
+  ],
+  "ruleSets" : [
+    {
+      "tag" : "geosite-category-ads-all",
+      "url" : "https://github.com/SagerNet/sing-geosite/raw/rule-set/geosite-category-ads-all.srs",
+      "updateIntervalDays" : 7
+    }
+  ]
+}

@@ -1,0 +1,49 @@
+{
+  "fallback" : "vpn",
+  "ruleSets" : [
+    {
+      "tag" : "geoip-ru",
+      "updateIntervalDays" : 7,
+      "url" : "https://github.com/SagerNet/sing-geoip/raw/rule-set/geoip-ru.srs"
+    },
+    {
+      "tag" : "geosite-yandex",
+      "updateIntervalDays" : 7,
+      "url" : "https://github.com/SagerNet/sing-geosite/raw/rule-set/geosite-yandex.srs"
+    },
+    {
+      "tag" : "geosite-mailru",
+      "updateIntervalDays" : 7,
+      "url" : "https://github.com/SagerNet/sing-geosite/raw/rule-set/geosite-mailru.srs"
+    },
+    {
+      "tag" : "geosite-vk",
+      "updateIntervalDays" : 7,
+      "url" : "https://github.com/SagerNet/sing-geosite/raw/rule-set/geosite-vk.srs"
+    }
+  ],
+  "rules" : [
+    {
+      "matchers" : [
+        {
+          "kind" : "privateAddress"
+        }
+      ],
+      "decision" : "direct"
+    },
+    {
+      "matchers" : [
+        {
+          "values" : [
+            "geoip-ru",
+            "geosite-yandex",
+            "geosite-mailru",
+            "geosite-vk"
+          ],
+          "kind" : "ruleSet"
+        }
+      ],
+      "decision" : "direct"
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+<resources>
+    <string name="app_name">AwgRoute</string>
+    <string name="widget_description">Профиль и переключатель VPN</string>
+    <string name="toggle">Переключить VPN</string>
+    <color name="amber">#FFC453</color>
+    <style name="AppTheme" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#101316</item>
+        <item name="android:windowSplashScreenBackground">#101316</item>
+        <item name="android:colorAccent">@color/amber</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
+</resources>

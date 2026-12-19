@@ -1,0 +1,93 @@
+{
+  "rules" : [
+    {
+      "decision" : "direct",
+      "matchers" : [
+        {
+          "kind" : "privateAddress"
+        }
+      ]
+    },
+    {
+      "decision" : "reject",
+      "matchers" : [
+        {
+          "values" : [
+            "geosite-ads"
+          ],
+          "kind" : "ruleSet"
+        }
+      ]
+    },
+    {
+      "decision" : "direct",
+      "matchers" : [
+        {
+          "values" : [
+            "geoip-ru",
+            "geosite-yandex",
+            "geosite-mailru",
+            "geosite-vk"
+          ],
+          "kind" : "ruleSet"
+        }
+      ]
+    },
+    {
+      "decision" : "direct",
+      "matchers" : [
+        {
+          "values" : [
+            "geosite-apple",
+            "geosite-microsoft",
+            "geosite-github"
+          ],
+          "kind" : "ruleSet"
+        }
+      ]
+    }
+  ],
+  "fallback" : "vpn",
+  "ruleSets" : [
+    {
+      "updateIntervalDays" : 7,
+      "tag" : "geoip-ru",
+      "url" : "https://github.com/SagerNet/sing-geoip/raw/rule-set/geoip-ru.srs"
+    },
+    {
+      "updateIntervalDays" : 7,
+      "tag" : "geosite-yandex",
+      "url" : "https://github.com/SagerNet/sing-geosite/raw/rule-set/geosite-yandex.srs"
+    },
+    {
+      "updateIntervalDays" : 7,
+      "tag" : "geosite-mailru",
+      "url" : "https://github.com/SagerNet/sing-geosite/raw/rule-set/geosite-mailru.srs"
+    },
+    {
+      "updateIntervalDays" : 7,
+      "tag" : "geosite-vk",
+      "url" : "https://github.com/SagerNet/sing-geosite/raw/rule-set/geosite-vk.srs"
+    },
+    {
+      "updateIntervalDays" : 7,
+      "tag" : "geosite-ads",
+      "url" : "https://github.com/SagerNet/sing-geosite/raw/rule-set/geosite-category-ads-all.srs"
+    },
+    {
+      "updateIntervalDays" : 7,
+      "tag" : "geosite-apple",
+      "url" : "https://github.com/SagerNet/sing-geosite/raw/rule-set/geosite-apple.srs"
+    },
+    {
+      "updateIntervalDays" : 7,
+      "tag" : "geosite-microsoft",
+      "url" : "https://github.com/SagerNet/sing-geosite/raw/rule-set/geosite-microsoft.srs"
+    },
+    {
+      "updateIntervalDays" : 7,
+      "tag" : "geosite-github",
+      "url" : "https://github.com/SagerNet/sing-geosite/raw/rule-set/geosite-github.srs"
+    }
+  ]
+}

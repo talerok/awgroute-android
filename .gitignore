@@ -1,0 +1,15 @@
+.gradle/
+.kotlin/
+.idea/
+.build/
+**/build/
+**/.cxx/
+local.properties
+*.iml
+.DS_Store
+*.conf
+*.jks
+*.keystore
+*.p12
+*.pass
+*.apk
