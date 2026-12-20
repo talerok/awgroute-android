@@ -17,6 +17,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.awgroute.domain.*
+import io.awgroute.presentation.title
+import io.awgroute.presentation.detail
 import android.os.SystemClock
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
@@ -27,22 +29,14 @@ import kotlinx.coroutines.delay
 
 @Composable
 internal fun Home(data: Settings, tunnel: Tunnel, toggle: () -> Unit, profiles: () -> Unit, rules: () -> Unit) {
-    val profile = data.selected
+    val profile = tunnel.appliedProfile ?: data.selected
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val heroHeight = (maxHeight - 230.dp).coerceAtLeast(306.dp)
         Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(Modifier.fillMaxWidth().heightIn(min = heroHeight), Arrangement.Center, Alignment.CenterHorizontally) {
                 Power(tunnel, profile == null, toggle)
                 Spacer(Modifier.height(10.dp))
-                val title = when {
-                    profile == null -> "Добавьте профиль"
-                    tunnel.phase == Phase.STARTING -> "Подключение…"
-                    tunnel.phase == Phase.STOPPING -> "Отключение…"
-                    tunnel.phase == Phase.FAILED -> "Ошибка VPN"
-                    tunnel.phase == Phase.OFF -> "Отключено"
-                    tunnel.handshake == 0L -> "Ожидание сервера"
-                    else -> "Туннель включён"
-                }
+                val title = if (profile == null) "Добавьте профиль" else tunnel.title
                 Text(title, fontSize = 27.sp, lineHeight = 32.sp, fontWeight = FontWeight.Bold,
                     letterSpacing = (-0.7).sp, textAlign = TextAlign.Center)
                 Spacer(Modifier.height(6.dp))
@@ -52,7 +46,7 @@ internal fun Home(data: Settings, tunnel: Tunnel, toggle: () -> Unit, profiles: 
             Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (profile == null) Entry(R.drawable.file, "Импортировать .conf", "Профиль AmneziaWG", onClick = toggle)
                 else Entry(R.drawable.server, profile.name, profile.endpoint, R.drawable.down, onClick = profiles)
-                val route = data.routing
+                val route = (tunnel as? Tunnel.Active)?.applied?.routing ?: data.routing
                 val summary = if (route.rules.isEmpty()) "Весь трафик" else "Правил: ${route.rules.size}  ·  Остальное"
                 Entry(R.drawable.route, "Маршрутизация", "$summary — ${route.fallback.caption.lowercase()}", onClick = rules)
             }
@@ -63,29 +57,24 @@ internal fun Home(data: Settings, tunnel: Tunnel, toggle: () -> Unit, profiles: 
 
 @Composable
 private fun Status(tunnel: Tunnel, empty: Boolean) {
-    val active = tunnel.phase == Phase.ACTIVE
-    val time by produceState(0L, tunnel.startedAt) {
-        while (active) {
-            value = (SystemClock.elapsedRealtime() - tunnel.startedAt) / 1000
+    val started = (tunnel as? Tunnel.Active)?.startedAt
+    val time by produceState(0L, started) {
+        if (started != null) while (true) {
+            value = (SystemClock.elapsedRealtime() - started) / 1000
             delay(1000)
         }
     }
-    val seconds = System.currentTimeMillis() / 1000 - tunnel.handshake
     val text = when {
         empty -> "Выберите файл AmneziaWG"
-        tunnel.failure != null -> tunnel.failure.orEmpty()
-        active && tunnel.handshake == 0L -> "VPN запущен · ответа пока нет"
-        active -> "●  %02d:%02d:%02d".format(time / 3600, time / 60 % 60, time % 60) +
-            if (seconds > 180) "  ·  ответ ${seconds / 60} мин назад" else ""
-        tunnel.phase == Phase.STARTING -> "Настраиваем маршруты"
-        tunnel.phase == Phase.STOPPING -> "Завершаем сеанс"
+        tunnel.detail != null -> tunnel.detail.orEmpty()
+        tunnel.confirmed -> "●  %02d:%02d:%02d".format(time / 3600, time / 60 % 60, time % 60)
         else -> "Нажмите, чтобы подключиться"
     }
     Text(text, Modifier.padding(horizontal = 20.dp), fontSize = 14.sp, textAlign = TextAlign.Center,
         color = when {
-            tunnel.phase == Phase.FAILED -> Red
-            active && tunnel.handshake > 0 && seconds <= 180 -> Mint
-            active -> Amber
+            tunnel is Tunnel.Failed -> Red
+            tunnel.confirmed -> Mint
+            tunnel.running -> Amber
             else -> Muted
         })
 }
@@ -120,14 +109,15 @@ private fun Power(tunnel: Tunnel, empty: Boolean, toggle: () -> Unit) {
         }
         val label = when {
             empty -> "Добавить профиль"
+            tunnel.managed -> "Настройки постоянной VPN"
             active -> "Отключить VPN"
             else -> "Включить VPN"
         }
         Box(Modifier.size(124.dp).clip(CircleShape).background(if (active || empty) Amber else Color(0xFF31363A))
-            .clickable(enabled = tunnel.phase != Phase.STOPPING, role = Role.Button, onClick = toggle),
+            .clickable(enabled = tunnel != Tunnel.Stopping, role = Role.Button, onClick = toggle),
             contentAlignment = Alignment.Center) {
             Glyph(if (empty) R.drawable.plus else R.drawable.power, if (active || empty) Ink else Amber, 50, label)
         }
-        if (tunnel.phase == Phase.STARTING) CircularProgressIndicator(Modifier.size(148.dp), strokeWidth = 2.dp)
+        if (tunnel == Tunnel.Starting) CircularProgressIndicator(Modifier.size(148.dp), strokeWidth = 2.dp)
     }
 }

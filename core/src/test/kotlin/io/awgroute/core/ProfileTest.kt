@@ -107,10 +107,11 @@ class ProfileTest {
         assertEquals(first, ProfileStore(vault).load())
         vault.failing = false
         store.add("B", conf)
+        assertNull(store.config("test", first.target!!))
         store.remove(store.settings.value!!.selectedId!!)
         assertEquals(first, store.settings.value)
         store.remove(first.selectedId!!)
-        assertNull(store.config("test"))
+        assertNull(store.config("test", first.target!!))
         assertEquals(Settings(), ProfileStore(vault).load())
     }
 
@@ -123,6 +124,22 @@ class ProfileTest {
         }
         assertEquals(10, store.settings.value!!.profiles.size)
         assertEquals(store.settings.value, ProfileStore(vault).load())
+    }
+
+    @Test fun rollbackCannotReplaceNewerSelectionOrResurrectDeletedProfile() = runBlocking {
+        val vault = MemoryVault()
+        val store = ProfileStore(vault)
+        store.load()
+        store.add("A", conf)
+        val a = store.settings.value!!.target!!
+        store.add("B", conf)
+        val b = store.settings.value!!.target!!
+        assertTrue(store.restoreIfCurrent(b, a))
+        assertEquals(a, ProfileStore(vault).load().target)
+        assertFalse(store.restoreIfCurrent(b, a))
+        store.remove(a.profile.id)
+        assertFalse(store.restoreIfCurrent(b, a))
+        assertEquals(b, store.settings.value!!.target)
     }
 
     private class MemoryVault : Vault {

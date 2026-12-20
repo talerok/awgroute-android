@@ -1,15 +1,88 @@
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/open" android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="@drawable/widget_bg" android:orientation="horizontal" android:gravity="center_vertical"
-    android:paddingStart="18dp" android:paddingEnd="10dp">
-    <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content"
-        android:layout_weight="1" android:orientation="vertical" android:layout_marginEnd="6dp">
-        <TextView android:id="@+id/name" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="@string/app_name" android:textColor="#F5F6F7" android:maxLines="1"
-            android:ellipsize="end" android:textSize="16sp" android:fontFamily="sans-serif-medium"/>
-        <TextView android:id="@+id/status" android:layout_width="match_parent" android:layout_height="wrap_content"
-            android:text="@string/toggle" android:textColor="#ABB4BC" android:maxLines="1" android:textSize="13sp"/>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <ImageView
+        android:id="@android:id/background"
+        android:layout_width="match_parent"
+        android:layout_height="88dp"
+        android:layout_gravity="center"
+        android:background="@drawable/widget_bg"
+        android:clipToOutline="true"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:src="@drawable/widget_contour"
+        android:tint="#96A4B5"/>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="0dp"
+        android:paddingEnd="10dp">
+
+        <LinearLayout
+            android:id="@+id/open"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:gravity="center_vertical"
+            android:orientation="vertical"
+            android:paddingStart="18dp"
+            android:paddingEnd="4dp">
+
+            <TextView
+                android:id="@+id/name"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:fontFamily="sans-serif-medium"
+                android:includeFontPadding="false"
+                android:maxLines="1"
+                android:text="@string/app_name"
+                android:textColor="#FAFAFB"
+                android:textSize="18sp"/>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+                <TextView
+                    android:id="@+id/status"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:text="@string/widget_off"
+                    android:textColor="#C1C6CE"
+                    android:textSize="13sp"/>
+                <Chronometer
+                    android:id="@+id/elapsed"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:fontFeatureSettings="tnum"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="#BEC4CC"
+                    android:textSize="13sp"
+                    android:visibility="gone"/>
+            </LinearLayout>
+        </LinearLayout>
+
+        <ImageButton
+            android:id="@+id/switch_vpn"
+            android:layout_width="62dp"
+            android:layout_height="62dp"
+            android:background="@drawable/widget_button"
+            android:contentDescription="@string/toggle"
+            android:padding="17dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/power"
+            android:tint="@color/amber"/>
     </LinearLayout>
-    <ImageButton android:id="@+id/switch_vpn" android:layout_width="48dp" android:layout_height="48dp"
-        android:background="@drawable/widget_button" android:src="@drawable/power" android:contentDescription="@string/toggle"/>
-</LinearLayout>
+</FrameLayout>

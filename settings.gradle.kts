@@ -12,4 +12,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = "AwgRoute"
-include(":domain", ":core", ":ui", ":app")
+include(":domain", ":core", ":runtime", ":presentation", ":ui", ":app")

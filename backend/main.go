@@ -3,8 +3,8 @@ package main
 import "C"
 import (
 	"context"
-	"strconv"
-	"strings"
+	"errors"
+	"os"
 	"sync"
 	"time"
 	"unsafe"
@@ -31,6 +31,7 @@ func main() {}
 var session struct {
 	sync.Mutex
 	instance *box.Box
+	monitor  *androidMonitor
 	cancel   context.CancelFunc
 }
 
@@ -92,68 +93,108 @@ func startBox(fd C.int, data unsafe.Pointer, length C.int) C.int {
 		return 3
 	}
 	if err = instance.Start(); err != nil {
+		timedOut := ctx.Err() != nil
 		cancel()
-		if strings.Contains(err.Error(), "rule-set") {
-			switch {
-			case strings.Contains(err.Error(), "certificate"):
-				return 5
-			case strings.Contains(err.Error(), "status:"):
-				return 6
-			case strings.Contains(err.Error(), "lookup"), strings.Contains(err.Error(), "resolve"):
-				return 7
-			default:
-				return 8
-			}
-		}
-		return 4
+		return C.int(classifyStartError(err, timedOut))
 	}
 	if !deadline.Stop() {
 		instance.Close()
-		return 4
+		return 9
 	}
 	session.instance, session.cancel = instance, cancel
+	session.monitor = &service.FromContext[adapter.PlatformInterface](ctx).(*androidPlatform).monitor
 	return 0
 }
 
 //export stopBox
-func stopBox() {
+func stopBox() C.int {
 	session.Lock()
 	defer session.Unlock()
 	if session.instance != nil {
 		session.cancel()
-		session.instance.Close()
-		session.instance, session.cancel = nil, nil
+		err := session.instance.Close()
+		session.instance, session.cancel, session.monitor = nil, nil, nil
+		if err != nil && !errors.Is(err, os.ErrClosed) && !errors.Is(err, context.Canceled) {
+			return 1
+		}
 	}
+	return 0
 }
 
-// Keep the native status (which also contains key material) inside Go.
-// Only the newest peer handshake timestamp crosses the JNI boundary.
-//
-//export lastHandshake
-func lastHandshake() C.longlong {
-	session.Lock()
-	defer session.Unlock()
+//export validateBox
+func validateBox(data unsafe.Pointer, length C.int) C.int {
+	_, err := json.UnmarshalExtendedContext[option.Options](engineContext(-1), C.GoBytes(data, length))
+	if err != nil {
+		return 2
+	}
+	return 0
+}
+
+// IpcGet contains secret fields and its peer order is unspecified. Keys stay
+// inside Go. A fixed session has a stable sort order even if the map changes.
+func readPeers() (*awg.Endpoint, []peerSample) {
 	if session.instance == nil {
-		return 0
+		return nil, nil
 	}
 	endpoint, ok := session.instance.Endpoint().Get("vpn")
 	if !ok {
-		return 0
+		return nil, nil
 	}
-	device, ok := endpoint.(*awg.Endpoint)
+	dev, ok := endpoint.(*awg.Endpoint)
 	if !ok {
-		return 0
+		return nil, nil
 	}
-	status, err := device.IpcGet()
+	status, err := dev.IpcGet()
 	if err != nil {
+		return nil, nil
+	}
+	return dev, parseSamples(status)
+}
+
+//export peerStats
+func peerStats(out *C.longlong, capacity C.int) C.int {
+	session.Lock()
+	defer session.Unlock()
+	_, samples := readPeers()
+	if len(samples) == 0 || len(samples)*3 > int(capacity) {
 		return 0
 	}
-	var latest int64
-	for line := range strings.SplitSeq(status, "\n") {
-		if raw, ok := strings.CutPrefix(line, "last_handshake_time_sec="); ok {
-			stamp, _ := strconv.ParseInt(raw, 10, 64)
-			latest = max(latest, stamp)
+	values := unsafe.Slice(out, int(capacity))
+	for i, peer := range samples {
+		values[i*3], values[i*3+1], values[i*3+2] = C.longlong(peer.handshake), C.longlong(peer.rx), C.longlong(peer.tx)
+	}
+	return C.int(len(samples) * 3)
+}
+
+//export updateInterface
+func updateInterface(name *C.char, index, mtu, notify C.int) C.int {
+	session.Lock()
+	defer session.Unlock()
+	if session.monitor != nil && session.monitor.update(C.GoString(name), int(index), int(mtu), notify != 0) {
+		return 1
+	}
+	return 0
+}
+
+//export refreshTransport
+func refreshTransport(rebind C.int, mask C.ulonglong) C.int {
+	session.Lock()
+	defer session.Unlock()
+	dev, samples := readPeers()
+	if len(samples) == 0 {
+		return 0
+	}
+	var keys []string
+	for i, p := range samples {
+		if uint64(mask)&(uint64(1)<<i) != 0 {
+			keys = append(keys, p.key)
 		}
 	}
-	return C.longlong(latest)
+	if rebind == 1 {
+		session.instance.Network().ResetNetwork(context.Background())
+	}
+	if err := dev.RefreshTransport(rebind != 0, keys); err != nil {
+		return 0
+	}
+	return 1
 }

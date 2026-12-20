@@ -3,8 +3,12 @@ package io.awgroute
 import android.app.*
 import android.appwidget.*
 import android.content.*
+import android.content.res.ColorStateList
 import android.net.VpnService
 import android.os.Build
+import android.util.SizeF
+import android.util.TypedValue
+import android.view.View
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import android.widget.RemoteViews
@@ -12,16 +16,10 @@ import io.awgroute.domain.*
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.*
 
-internal val Tunnel.label get() = when (phase) {
-    Phase.ACTIVE -> if (handshake == 0L) "Ждём ответ" else "VPN включён"
-    Phase.OFF -> "Отключено"
-    Phase.STARTING -> "Подключение…"
-    Phase.STOPPING -> "Отключение…"
-    Phase.FAILED -> "Ошибка VPN"
-}
+import io.awgroute.presentation.label
 
-internal fun openApp(context: Context): PendingIntent = PendingIntent.getActivity(
-    context, 0, Intent(context, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE
+private fun vpnSettings(context: Context): PendingIntent = PendingIntent.getActivity(
+    context, 4, Intent(android.provider.Settings.ACTION_VPN_SETTINGS), PendingIntent.FLAG_IMMUTABLE
 )
 
 private fun consent(context: Context): PendingIntent = PendingIntent.getActivity(
@@ -30,7 +28,7 @@ private fun consent(context: Context): PendingIntent = PendingIntent.getActivity
 
 class TunnelWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
-        render(context, context.graph.store.settings.value, context.graph.tunnel.value)
+        render(context, context.graph.settings.value, context.graph.tunnel.value)
     }
 
     companion object {
@@ -38,25 +36,64 @@ class TunnelWidget : AppWidgetProvider() {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, TunnelWidget::class.java))
             if (ids.isEmpty()) return
-            val selected = settings?.selected
+            val selected = tunnel.appliedProfile ?: settings?.selected
             val action = when {
+                tunnel.managed -> vpnSettings(context)
                 tunnel.running -> command(context, TunnelService.STOP)
                 selected == null -> openApp(context)
-                VpnService.prepare(context) != null || context.needsLocalAccess(settings) -> consent(context)
+                VpnService.prepare(context) != null || settings?.let { context.needsLocalAccess(it) } == true -> consent(context)
                 else -> command(context, TunnelService.START)
             }
-            val views = RemoteViews(context.packageName, R.layout.widget).apply {
-                setTextViewText(R.id.name, selected?.name ?: "AwgRoute")
-                setTextViewText(R.id.status, "●  " + if (selected == null) "Добавить профиль" else tunnel.label)
-                setTextColor(R.id.status, when (tunnel.phase) {
-                    Phase.ACTIVE -> if (tunnel.handshake > 0) 0xFF79E1B7.toInt() else 0xFFFFC453.toInt()
-                    Phase.FAILED -> 0xFFFF9B93.toInt()
-                    else -> 0xFFABB4BC.toInt()
-                })
-                setOnClickPendingIntent(R.id.open, openApp(context))
-                setOnClickPendingIntent(R.id.switch_vpn, action)
-                setContentDescription(R.id.switch_vpn, if (tunnel.running) "Отключить VPN" else "Включить VPN")
+            val open = openApp(context)
+            val connected = selected != null && tunnel.confirmed
+            val status = when {
+                selected == null -> context.getString(R.string.widget_status, context.getString(R.string.widget_no_profile))
+                tunnel == Tunnel.Off -> context.getString(R.string.widget_off)
+                else -> context.getString(R.string.widget_status, tunnel.label)
             }
+            val statusColor = when {
+                connected -> 0xFF86E6BB.toInt()
+                tunnel is Tunnel.Failed -> 0xFFFF9E92.toInt()
+                tunnel.running || tunnel == Tunnel.Stopping -> context.getColor(R.color.amber)
+                else -> 0xFFC1C6CE.toInt()
+            }
+            val description = when {
+                selected == null -> R.string.widget_no_profile
+                tunnel.managed -> R.string.widget_vpn_settings
+                tunnel.running -> R.string.widget_disable
+                else -> R.string.widget_enable
+            }
+
+            fun layout(wide: Boolean, tall: Boolean) = RemoteViews(context.packageName, R.layout.widget).apply {
+                val panel = if (connected) R.drawable.widget_bg_active else R.drawable.widget_bg
+                val button = if (connected) R.drawable.widget_button_active else R.drawable.widget_button
+                val lines = if (connected) 0xE6FFBD4B.toInt() else 0xAAACBDCE.toInt()
+                val glyph = if (connected) 0xFF281C07.toInt() else context.getColor(R.color.amber)
+                setInt(android.R.id.background, "setBackgroundResource", panel)
+                setViewLayoutHeight(android.R.id.background, if (tall) 88f else -1f, TypedValue.COMPLEX_UNIT_DIP)
+                setColorStateList(android.R.id.background, "setImageTintList", ColorStateList.valueOf(lines))
+                setInt(R.id.switch_vpn, "setBackgroundResource", button)
+                setImageViewResource(R.id.switch_vpn, if (selected == null) R.drawable.widget_plus else R.drawable.power)
+                setColorStateList(R.id.switch_vpn, "setImageTintList", ColorStateList.valueOf(glyph))
+                setTextViewText(R.id.name, selected?.name ?: context.getString(R.string.app_name))
+                setTextViewText(R.id.status, status)
+                setTextColor(R.id.status, statusColor)
+                val timed = connected && wide
+                setViewVisibility(R.id.elapsed, if (timed) View.VISIBLE else View.GONE)
+                setChronometer(R.id.elapsed, (tunnel as? Tunnel.Active)?.startedAt ?: 0L, "│  %s", timed)
+                setOnClickPendingIntent(R.id.open, open)
+                setOnClickPendingIntent(R.id.switch_vpn, action)
+                setContentDescription(R.id.switch_vpn, context.getString(description))
+            }
+
+            // Let the launcher choose independently for each instance and orientation.
+            val wide = 270f * context.resources.configuration.fontScale.coerceAtLeast(1f)
+            val views = RemoteViews(mapOf(
+                SizeF(156f, 48f) to layout(wide = false, tall = false),
+                SizeF(wide, 48f) to layout(wide = true, tall = false),
+                SizeF(156f, 88f) to layout(wide = false, tall = true),
+                SizeF(wide, 88f) to layout(wide = true, tall = true),
+            ))
             manager.updateAppWidget(ids, views)
         }
 
@@ -73,15 +110,15 @@ class TunnelTile : TileService() {
         super.onStartListening()
         observer?.cancel()
         observer = CoroutineScope(Dispatchers.Main.immediate).launch {
-            combine(graph.store.settings, graph.tunnel) { s, t -> s to t }.collect { (s, t) ->
+            combine(graph.settings, graph.tunnel) { s, t -> s to t }.collect { (s, t) ->
                 qsTile?.apply {
                     state = when {
-                        s == null || t.phase == Phase.STOPPING -> Tile.STATE_UNAVAILABLE
+                        s == null || t == Tunnel.Stopping -> Tile.STATE_UNAVAILABLE
                         t.running -> Tile.STATE_ACTIVE
                         else -> Tile.STATE_INACTIVE
                     }
                     label = "AwgRoute"
-                    subtitle = if (t.phase == Phase.ACTIVE && t.handshake > 0) s?.selected?.name else t.label
+                    subtitle = if (t.confirmed) t.appliedProfile?.name else t.label
                     contentDescription = "AwgRoute, ${t.label}"
                     updateTile()
                 }
@@ -109,9 +146,14 @@ class TunnelTile : TileService() {
     @Suppress("DEPRECATION")
     private fun toggle() {
         when {
+            graph.tunnel.value.managed -> {
+                if (Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(vpnSettings(this))
+                else startActivityAndCollapse(Intent(android.provider.Settings.ACTION_VPN_SETTINGS)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
             graph.tunnel.value.running -> graph.command(TunnelService.STOP)
-            graph.store.settings.value?.selected == null || VpnService.prepare(this) != null ||
-                graph.store.settings.value?.let { needsLocalAccess(it) } == true -> {
+            graph.settings.value?.selected == null || VpnService.prepare(this) != null ||
+                graph.settings.value?.let { needsLocalAccess(it) } == true -> {
                 if (Build.VERSION.SDK_INT >= 34) startActivityAndCollapse(consent(this))
                 else startActivityAndCollapse(Intent(this, ConsentActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }

@@ -2,6 +2,8 @@ package io.awgroute.core
 
 import io.awgroute.domain.*
 import java.util.UUID
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
@@ -15,7 +17,7 @@ interface Vault {
 }
 
 /** The caller uses an IO dispatcher. Only immutable metadata reaches observers. */
-class ProfileStore(private val vault: Vault) {
+class ProfileStore(private val vault: Vault) : TunnelProfiles {
     @Serializable
     private class Saved(val id: String, val name: String, val source: String)
     @Serializable
@@ -23,10 +25,12 @@ class ProfileStore(private val vault: Vault) {
 
     private val lock = Mutex()
     private val state = MutableStateFlow<Settings?>(null)
-    val settings = state.asStateFlow()
+    override val settings = state.asStateFlow()
     private var sources: Map<String, String> = emptyMap()
 
-    suspend fun load(): Settings = lock.withLock {
+    override suspend fun load(): Settings = withContext(Dispatchers.IO) { loadLocked() }
+
+    private suspend fun loadLocked(): Settings = lock.withLock {
         state.value?.let { return it }
         val bytes = vault.read() ?: return Settings().also { state.value = it }
         val archive = try {
@@ -63,10 +67,25 @@ class ProfileStore(private val vault: Vault) {
         persist(checkNotNull(state.value).copy(routing = routing), sources)
     }
 
-    suspend fun config(cache: String): BoxConfig? = lock.withLock {
-        val current = checkNotNull(state.value)
-        val id = current.selectedId ?: return null
-        BoxRenderer.render(Conf.parse(sources.getValue(id)), current.routing, cache)
+    override suspend fun restoreIfCurrent(rejected: TunnelTarget, previous: TunnelTarget): Boolean =
+        withContext(Dispatchers.IO) {
+            lock.withLock {
+                val current = state.value ?: return@withLock false
+                if (current.target != rejected || !rejected.canRestore(previous) ||
+                    previous.profile !in current.profiles
+                ) return@withLock false
+                persist(current.copy(selectedId = previous.profile.id, routing = previous.routing), sources)
+                true
+            }
+        }
+
+    suspend fun config(cache: String, expected: TunnelTarget, lockdown: Boolean = false): BoxConfig? {
+        val source = lock.withLock {
+            if (state.value?.target != expected) return null
+            sources.getValue(expected.profile.id)
+        }
+        val routing = if (lockdown) expected.routing.lockedDown() else expected.routing
+        return BoxRenderer.render(Conf.parse(source), routing, cache)
     }
 
     private fun persist(next: Settings, configs: Map<String, String>) {

@@ -11,4 +11,4 @@ dependencies {
     testImplementation(kotlin("test"))
 }
 
-sourceSets.test { resources.srcDir(rootProject.file("app/src/main/assets")) }
+sourceSets.test { resources.srcDir(projectDir.resolve("../runtime/src/main/assets")) }

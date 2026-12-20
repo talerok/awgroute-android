@@ -17,6 +17,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.awgroute.domain.*
+import io.awgroute.presentation.Controls
 internal val Decision.caption get() = when (this) {
     Decision.VPN -> "Через VPN"
     Decision.DIRECT -> "Напрямую"

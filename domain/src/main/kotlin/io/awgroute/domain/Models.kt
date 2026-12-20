@@ -3,7 +3,6 @@ package io.awgroute.domain
 import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.URI
-import kotlinx.coroutines.flow.StateFlow
 
 data class Profile(val id: String, val name: String, val endpoint: String, val localPeer: Boolean = false)
 enum class Decision { VPN, DIRECT, REJECT }
@@ -107,28 +106,4 @@ data class Settings(
         val remaining = profiles.filterNot { it.id == id }
         return copy(profiles = remaining, selectedId = if (id == selectedId) remaining.firstOrNull()?.id else selectedId)
     }
-}
-
-enum class Phase { OFF, STARTING, ACTIVE, STOPPING, FAILED }
-data class Tunnel(val phase: Phase = Phase.OFF, val startedAt: Long = 0, val failure: String? = null, val handshake: Long = 0) {
-    val running get() = phase == Phase.ACTIVE || phase == Phase.STARTING
-}
-
-interface Controls {
-    val settings: StateFlow<Settings?>
-    val storageUnavailable: StateFlow<Boolean>
-    fun retryLoad()
-    val tunnel: StateFlow<Tunnel>
-    val message: StateFlow<String?>
-    fun dismiss()
-    fun toggle()
-    fun importProfile()
-    fun select(id: String)
-    fun remove(id: String)
-    fun apply(routing: Routing)
-    fun preset(preset: Preset)
-    fun importRules()
-    fun exportRules()
-    fun pinWidget()
-    fun addTile()
 }

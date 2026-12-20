@@ -53,6 +53,7 @@ internal object BoxRenderer {
     }
 
     private fun route(routing: Routing) = buildJsonObject {
+        put("auto_detect_interface", true)
         put("default_domain_resolver", localResolver)
         putJsonArray("rules") {
             addJsonObject { put("action", "sniff") }

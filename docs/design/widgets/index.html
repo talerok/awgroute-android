@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AwgRoute · Виджет Android</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="widgets.css">
+<body>
+<svg aria-hidden="true" width="0" height="0" style="position:absolute">
+  <symbol id="brand" viewBox="0 0 24 24">
+    <path d="M2 11.6a10 10 0 0 0 20 0M12 20.6v-5.9q0-2-2-2a3.25 3.25 0 1 1 0-6.5h8.8"/>
+    <circle cx="4.3" cy="16.5" r="1.8" fill="currentColor"/>
+    <rect x="12" y="4.3" width="5.8" height="3.8" rx=".8" fill="currentColor"/>
+  </symbol>
+  <symbol id="power" viewBox="0 0 24 24"><path d="M12 2.4v9.2M6.5 5.4a8.6 8.6 0 1 0 11 0"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M4 12h16M12 4v16"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4.5 4.5L19 7"/></symbol>
+  <symbol id="dash" viewBox="0 0 24 24"><path d="M6 12h12"/></symbol>
+  <symbol id="error" viewBox="0 0 24 24"><path d="M12 5v8m0 5v.1"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2Q8 5 4 5v6c0 5.4 4.1 9.2 8 11 3.9-1.8 8-5.6 8-11V5Q16 5 12 2Z"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+  <symbol id="phone" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="3"/><path d="M10 19h4"/></symbol>
+  <symbol id="reset" viewBox="0 0 24 24"><path d="M4 10a8.5 8.5 0 1 1 1.8 8M4 4v6h6"/></symbol>
+  <symbol id="moon" viewBox="0 0 24 24"><path d="M20.5 14.2A9 9 0 0 1 9.8 3.5a8.7 8.7 0 1 0 10.7 10.7Z"/></symbol>
+  <symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.3"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l1.5 1.5m13 13L20 20M4 20l1.5-1.5m13-13L20 4"/></symbol>
+  <symbol id="back" viewBox="0 0 24 24"><path d="M19 12H5m7-7-7 7 7 7"/></symbol>
+  <symbol id="right" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+</svg>
+<main>
+<header>
+  <div class="brand"><i><svg><use href="#brand"/></svg></i>AwgRoute</div>
+  <div class="tools">
+    <div class="group" aria-label="Ширина">
+      <button data-width="4" aria-pressed="true">4 × 1</button>
+      <button data-width="3" aria-pressed="false">3 × 1</button>
+    </div>
+    <button id="theme" class="round" title="Сменить фон" aria-label="Сменить фон"><svg><use href="#moon"/></svg></button>
+    <button id="reset" class="round" title="Исходные состояния" aria-label="Исходные состояния"><svg><use href="#reset"/></svg></button>
+  </div>
+</header>
+<section id="comparison">
+  <div class="headings"><h1>Виджет Android</h1><h2>VPN включён</h2><h2>VPN выключен</h2></div>
+  <div id="rows"></div>
+  <footer>
+    <span>Нажмите на кнопку питания или переключатель, чтобы изменить состояние.</span>
+    <button data-open="0"><svg><use href="#phone"/></svg>На рабочем столе</button>
+  </footer>
+</section>
+<section id="detail" hidden>
+  <div class="options">
+    <button id="back"><svg><use href="#back"/></svg>Все варианты</button>
+    <h1>На рабочем столе</h1>
+    <div id="choices" class="group"></div>
+    <label>Состояние VPN<select id="status"></select></label>
+    <label>Название профиля<input id="profile" maxlength="64" value="Амстердам" autocomplete="off"></label>
+    <p>Кнопка справа переключает VPN. В макете нажмите на имя профиля, чтобы его изменить. На телефоне это нажатие откроет AwgRoute.</p>
+    <small>Демо с вымышленными данными</small>
+  </div>
+  <div class="device">
+    <div class="sky"></div>
+    <div class="system"><b>10:08</b><span>◢ &nbsp;▰</span></div>
+    <div class="time">10:08</div>
+    <div class="date">Суббота, 14 июня</div>
+    <div id="placed"></div>
+    <div class="gesture"></div>
+  </div>
+</section>
+</main>
+<script src="widgets.js"></script>
+</body>
+</html>

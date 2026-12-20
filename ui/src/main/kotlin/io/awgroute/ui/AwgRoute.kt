@@ -17,6 +17,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.awgroute.domain.*
+import io.awgroute.presentation.Controls
+import io.awgroute.presentation.description
 import androidx.activity.compose.BackHandler
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 
@@ -39,10 +41,8 @@ private enum class Tab(val title: String, val icon: Int) {
 
 @Composable
 fun AwgRoute(controls: Controls) {
-    val settings by controls.settings.collectAsStateWithLifecycle()
-    val unavailable by controls.storageUnavailable.collectAsStateWithLifecycle()
-    val tunnel by controls.tunnel.collectAsStateWithLifecycle()
-    val message by controls.message.collectAsStateWithLifecycle()
+    val screen by controls.state.collectAsStateWithLifecycle()
+    val (settings, unavailable, tunnel, message) = screen
     val snackbar = remember { SnackbarHostState() }
     var tab by rememberSaveable { mutableStateOf(Tab.HOME) }
     var profiles by rememberSaveable { mutableStateOf(false) }
@@ -97,7 +97,7 @@ fun AwgRoute(controls: Controls) {
                     when (tab) {
                         Tab.HOME -> Home(data, tunnel, controls::toggle, { profiles = true }, { tab = Tab.RULES })
                         Tab.RULES -> Rules(data.routing, controls, addingRule) { addingRule = false }
-                        Tab.SETTINGS -> SettingsScreen(data, controls, { profiles = true }, { tab = Tab.RULES })
+                        Tab.SETTINGS -> SettingsScreen(data, screen.diagnostics, controls, { profiles = true }, { tab = Tab.RULES })
                     }
                     if (profiles) Profiles(data, controls) { profiles = false }
                 }
@@ -166,19 +166,37 @@ private fun Profiles(data: Settings, controls: Controls, close: () -> Unit) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SettingsScreen(data: Settings, controls: Controls, profiles: () -> Unit, rules: () -> Unit) {
+private fun SettingsScreen(
+    data: Settings, events: List<Diagnostic>, controls: Controls, profiles: () -> Unit, rules: () -> Unit,
+) {
+    var journal by rememberSaveable { mutableStateOf(false) }
+    if (journal) ModalBottomSheet(onDismissRequest = { journal = false }, sheetState = rememberExpandedSheetState()) {
+        Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Heading("Журнал VPN")
+            val now = android.os.SystemClock.elapsedRealtime()
+            if (events.isEmpty()) Text("Событий пока нет", color = Muted)
+            for (event in events) Text(event.description(now), fontSize = 14.sp)
+        }
+    }
     Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Heading("Подключение")
         Entry(R.drawable.server, "Профили", data.selected?.name ?: "Добавить .conf", onClick = profiles)
         Entry(R.drawable.route, "Маршрутизация", "Правила и наборы", onClick = rules)
+        Entry(R.drawable.power, "Постоянная VPN", "Открыть настройки Android", onClick = controls::vpnSettings)
+        Text("Для защиты при обрыве включите «Постоянная VPN» и «Блокировать соединения без VPN». " +
+            "При блокировке прямые маршруты тоже недоступны.", color = Muted, fontSize = 13.sp)
         Heading("Быстрый доступ")
         Entry(R.drawable.brand, "Плитка AwgRoute", "Добавить в шторку", onClick = controls::addTile)
         Entry(R.drawable.power, "Виджет", "Добавить на рабочий стол", onClick = controls::pinWidget)
         Heading("Перенос правил")
         Entry(R.drawable.file, "Загрузить из JSON", "Заменит текущие правила", onClick = controls::importRules)
         Entry(R.drawable.file, "Сохранить в JSON", "Без профилей и ключей", onClick = controls::exportRules)
+        Heading("Диагностика")
+        Entry(R.drawable.file, "Журнал VPN", "Последние события подключения") { journal = true }
         Spacer(Modifier.height(20.dp))
     }
 }
